@@ -1,0 +1,397 @@
+// ISPC grammar for tree-sitter (native DSL).
+// Extends tree-sitter-c.
+
+let c = inherit("../tree-sitter-c/grammar.tsg")
+
+let PREC = {
+    PAREN_DECLARATOR: -10, ASSIGNMENT: -2, CONDITIONAL: -1, DEFAULT: 0,
+    LOGICAL_OR: 1, LOGICAL_AND: 2, INCLUSIVE_OR: 3, EXCLUSIVE_OR: 4,
+    BITWISE_AND: 5, EQUAL: 6, RELATIONAL: 7, OFFSETOF: 8, SHIFT: 9,
+    ADD: 10, MULTIPLY: 11, CAST: 12, SIZEOF: 13, UNARY: 14,
+    CALL: 15, FIELD: 16, SUBSCRIPT: 17,
+    NEW: 16,
+}
+
+macro comma_sep1(item: rule_t) rule_t { seq(item, repeat(seq(",", item))) }
+macro comma_sep(item: rule_t) rule_t { optional(comma_sep1(item)) }
+
+grammar {
+    language: "ispc",
+    inherits: c,
+
+    // C conflicts list with three entries removed
+    //   (enum_specifier, type_qualifier+extension_expression,
+    //    type_specifier+sized_type_specifier)
+    // then two new entries appended.
+    conflicts: [
+        [type_specifier, _declarator],
+        [type_specifier, _declarator, macro_type_specifier],
+        [type_specifier, expression],
+        [type_specifier, expression, macro_type_specifier],
+        [type_specifier, macro_type_specifier],
+        [sized_type_specifier],
+        [attributed_statement],
+        [_declaration_modifiers, attributed_statement],
+        [type_specifier, _old_style_parameter_list],
+        [parameter_list, _old_style_parameter_list],
+        [function_declarator, _function_declaration_declarator],
+        [_block_item, statement],
+        [_top_level_item, _top_level_statement],
+        [type_specifier, _top_level_expression_statement],
+        // ispc
+        [_declaration_modifiers, ms_call_modifier],
+        [expression, template_function],
+    ],
+}
+
+override rule _top_level_item {
+    choice(c::_top_level_item, template_declaration, template_instantiation)
+}
+
+override rule _block_item {
+    choice(c::_block_item, template_declaration, template_instantiation)
+}
+
+override rule _top_level_statement {
+    choice(c::_top_level_statement, foreach_statement, foreach_instance_statement, unmasked_statement)
+}
+
+// storage duration and types
+
+override rule storage_class_specifier {
+    choice(
+        c::storage_class_specifier,
+        field(ispc, "export"),
+        field(ispc, "noinline"),
+    )
+}
+
+override rule type_qualifier {
+    prec(1, choice(c::type_qualifier, field(ispc, _ispc_qualifier)))
+}
+
+rule _ispc_qualifier {
+    choice("varying", "uniform", "unmasked", "task", soa_qualifier)
+}
+
+rule soa_qualifier { seq("soa", "<", number_literal, ">") }
+
+override rule type_specifier {
+    choice(c::type_specifier, short_vector)
+}
+
+override rule _type_declarator {
+    choice(c::_type_declarator, short_vector)
+}
+
+override rule sized_type_specifier {
+    seq(
+        repeat1(choice("signed", "unsigned", "long", "short")),
+        optional(field(ispc, choice("varying", "uniform"))),
+        field(type, optional(choice(
+            prec_dynamic(-1, _type_identifier),
+            primitive_type,
+            short_vector,
+        ))),
+    )
+}
+
+rule short_vector {
+    prec(1, seq(
+        primitive_type,
+        "<",
+        choice(number_literal, identifier),
+        ">",
+    ))
+}
+
+override rule enum_specifier { prec_right(0, c::enum_specifier) }
+override rule struct_specifier { prec_right(0, c::struct_specifier) }
+override rule union_specifier { prec_right(0, c::union_specifier) }
+
+override rule primitive_type {
+    choice(
+        c::primitive_type,
+        "int8", "int16", "int32", "int64",
+        "uint8", "uint16", "uint32", "uint64",
+        "float16", "ptrdiff_t",
+    )
+}
+
+override rule _declaration_modifiers {
+    choice(c::_declaration_modifiers, "__vectorcall", "__regcall")
+}
+
+override rule ms_declspec_modifier {
+    seq("__declspec", "(", identifier, repeat(seq(",", identifier)), ")")
+}
+
+override rule type_definition {
+    seq(
+        "typedef",
+        repeat(type_qualifier),
+        field(type, type_specifier),
+        repeat(type_qualifier),
+        comma_sep1(field(declarator, _type_declarator)),
+        ";",
+    )
+}
+
+// default function arguments
+
+override rule parameter_declaration {
+    seq(
+        _declaration_specifiers,
+        optional(field(declarator, choice(_declarator, _abstract_declarator, init_declarator))),
+    )
+}
+
+// number literal extensions
+
+override rule number_literal {
+    token(seq(
+        optional(regexp(r"[-\+]")),
+        optional(choice("0x", "0X", "0b")),
+        choice(
+            seq(
+                choice(
+                    repeat1(regexp(r"[0-9]")),
+                    seq("0b", repeat1(regexp(r"[0-1]"))),
+                    seq("0x", repeat1(regexp(r"[0-9a-fA-F]"))),
+                    seq("0X", repeat1(regexp(r"[0-9a-fA-F]"))),
+                ),
+                optional(seq(".", optional(repeat1(regexp(r"[0-9a-fA-F]"))))),
+            ),
+            seq(".", repeat1(regexp(r"[0-9]"))),
+        ),
+        optional(seq(
+            regexp(r"[eEdDpP]"),
+            optional(seq(
+                optional(regexp(r"[-\+]")),
+                repeat1(regexp(r"[0-9a-fA-F]")),
+            )),
+        )),
+        optional(choice("k", "M", "G")),
+        repeat(choice("u", "l", "U", "L", "f16", "f", "d", "F16", "F", "D")),
+    ))
+}
+
+// statements
+
+override rule _non_case_statement {
+    choice(c::_non_case_statement, foreach_statement, foreach_instance_statement, unmasked_statement)
+}
+
+override rule if_statement {
+    prec_right(0, seq(
+        choice("if", "cif"),
+        field(condition, parenthesized_expression),
+        field(consequence, statement),
+        optional(field(alternative, else_clause)),
+    ))
+}
+
+override rule while_statement {
+    seq(
+        choice("while", "cwhile"),
+        field(condition, parenthesized_expression),
+        field(body, statement),
+    )
+}
+
+override rule do_statement {
+    seq(
+        choice("do", "cdo"),
+        field(body, statement),
+        "while",
+        field(condition, parenthesized_expression),
+        ";",
+    )
+}
+
+override rule for_statement {
+    seq(
+        choice("for", "cfor"),
+        "(",
+        choice(
+            field(initializer, declaration),
+            seq(field(initializer, optional(choice(expression, comma_expression))), ";"),
+        ),
+        field(condition, optional(choice(expression, comma_expression))), ";",
+        field(update, optional(choice(expression, comma_expression))),
+        ")",
+        field(body, statement),
+    )
+}
+
+rule foreach_statement {
+    seq(
+        choice("foreach", "foreach_tiled"),
+        "(",
+        _foreach_range, repeat(seq(",", _foreach_range)),
+        ")",
+        field(body, statement),
+    )
+}
+
+rule foreach_instance_statement {
+    seq(
+        choice("foreach_active", "foreach_unique"),
+        "(",
+        field(initializer, expression),
+        optional(seq(
+            field(in_operator, "in"),
+            field(condition, expression),
+        )),
+        ")",
+        field(body, statement),
+    )
+}
+
+rule _foreach_range {
+    seq(
+        field(range_start, expression),
+        field(range_operator, "..."),
+        field(range_end, expression),
+    )
+}
+
+rule unmasked_statement {
+    seq("unmasked", field(body, compound_statement))
+}
+
+// expressions and declarators
+
+override rule _expression_not_binary {
+    choice(
+        c::_expression_not_binary,
+        new_expression, delete_expression, launch_expression,
+        sync_expression, llvm_expression, template_function,
+    )
+}
+
+rule new_expression {
+    prec_right(PREC.NEW, seq(
+        optional(repeat(field(ispc, _ispc_qualifier))),
+        "new",
+        field(placement, optional(argument_list)),
+        optional(repeat(field(ispc, _ispc_qualifier))),
+        field(type, type_specifier),
+        field(declarator, optional(new_declarator)),
+        field(arguments, optional(choice(argument_list, initializer_list))),
+    ))
+}
+
+rule new_declarator {
+    prec_right(0, seq(
+        "[", field(length, expression), "]",
+        optional(new_declarator),
+    ))
+}
+
+rule delete_expression {
+    seq("delete", optional(seq("[", "]")), expression)
+}
+
+rule launch_expression {
+    prec_left(1, seq(
+        "launch",
+        field(launch_config, optional(choice(
+            repeat1(seq("[", expression, "]")),
+            seq("[", expression, repeat(seq(",", expression)), "]"),
+        ))),
+        expression,
+    ))
+}
+
+rule sync_expression { "sync" }
+
+// function overloading and C++ references
+
+override rule _declarator {
+    choice(c::_declarator, overload_declarator, reference_declarator, template_function)
+}
+
+override rule _field_declarator {
+    choice(c::_field_declarator, alias(reference_field_declarator, reference_declarator))
+}
+
+override rule _abstract_declarator {
+    choice(c::_abstract_declarator, abstract_reference_declarator)
+}
+
+rule overload_declarator {
+    prec(1, seq(
+        field(name, "operator"),
+        field(operator, choice("*", "/", "%", "+", "-", ">>", "<<")),
+        field(parameters, parameter_list),
+        repeat(attribute_specifier),
+    ))
+}
+
+rule reference_declarator {
+    prec_dynamic(1, prec_right(1,
+        seq("&", optional(field(declarator, _declarator)))))
+}
+
+rule reference_field_declarator {
+    prec_dynamic(1, prec_right(0,
+        seq("&", field(declarator, optional(_field_declarator)))))
+}
+
+rule abstract_reference_declarator {
+    prec_dynamic(1, prec_right(0,
+        seq("&", field(declarator, optional(_abstract_declarator)))))
+}
+
+// C++ templates
+
+rule template_declaration {
+    seq(
+        "template",
+        field(parameters, template_parameter_list),
+        choice(_empty_declaration, declaration, template_declaration, function_definition),
+    )
+}
+
+rule template_instantiation {
+    seq("template", optional(_declaration_specifiers), field(declarator, _declarator), ";")
+}
+
+rule template_parameter_list {
+    seq(
+        "<",
+        comma_sep(choice(parameter_declaration, type_parameter_declaration)),
+        alias(token(prec(1, ">")), ">"),
+    )
+}
+
+rule type_parameter_declaration {
+    prec(1, seq(choice("typename", "class"), optional(_type_identifier)))
+}
+
+rule template_function {
+    seq(field(name, identifier), field(arguments, template_argument_list))
+}
+
+rule template_argument_list {
+    seq(
+        "<",
+        comma_sep(choice(
+            prec_dynamic(3, type_descriptor),
+            prec_dynamic(1, expression),
+        )),
+        alias(token(prec(1, ">")), ">"),
+    )
+}
+
+// LLVM intrinsics
+
+rule llvm_expression {
+    prec(PREC.CALL, seq(
+        field(function, llvm_identifier),
+        field(arguments, argument_list),
+    ))
+}
+
+rule llvm_identifier { regexp(r"[%@][-a-zA-Z$._][-a-zA-Z$._0-9]*") }
