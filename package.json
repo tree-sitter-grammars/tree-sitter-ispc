@@ -3,22 +3,17 @@
   "version": "0.2.0",
   "description": "ISPC grammar for tree-sitter (based on C grammar)",
   "main": "bindings/node",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "https://github.com/tree-sitter-grammars/tree-sitter-ispc"
   },
   "author": "Fabian Wermelinger",
   "license": "MIT",
-  "dependencies": {
-    "nan": "^2.17.0"
-  },
   "devDependencies": {
-    "tree-sitter-c": "^0.24.1",
-    "tree-sitter-cli": "^0.26.8"
-  },
-  "scripts": {
-    "test": "tree-sitter test && tree-sitter parse examples/*.ispc --quiet --time",
-    "test-windows": "tree-sitter test"
+    "prebuildify": "^6.0.1",
+    "tree-sitter": "^0.25.0",
+    "tree-sitter-cli": "^0.27.3"
   },
   "tree-sitter": [
     {
@@ -27,5 +22,21 @@
         "ispc"
       ]
     }
-  ]
+  ],
+  "dependencies": {
+    "tree-sitter-c": "^0.24.1",
+    "node-addon-api": "^8.5.0",
+    "node-gyp-build": "^4.8.4"
+  },
+  "overrides": {
+    "tree-sitter": "^0.25.0"
+  },
+  "peerDependencies": {
+    "tree-sitter": "^0.25.0"
+  },
+  "peerDependenciesMeta": {
+    "tree-sitter": {
+      "optional": true
+    }
+  }
 }

@@ -1,10 +1,10 @@
-const C = require("tree-sitter-c/grammar")
+import C from "tree-sitter-c/grammar.js";
 
 const PREC = Object.assign(C.PREC, {
   NEW: C.PREC.CALL + 1,
 })
 
-module.exports = grammar(C, {
+export default grammar(C, {
     name: 'ispc',
 
     conflicts: ($, original) => original
