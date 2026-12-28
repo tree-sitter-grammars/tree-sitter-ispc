@@ -1,0 +1,29 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [ "setuptools>=62.4.0", "wheel" ]
+
+[project]
+authors = [ { name = "Fabian Wermelinger" } ]
+classifiers = [
+  "Intended Audience :: Developers",
+  "Topic :: Software Development :: Compilers",
+  "Topic :: Text Processing :: Linguistic",
+  "Typing :: Typed",
+]
+description = "ISPC grammar for tree-sitter (based on C grammar)"
+keywords = [ "incremental", "parsing", "tree-sitter", "ispc" ]
+license.text = "MIT"
+name = "tree-sitter-ispc"
+readme = "README.md"
+requires-python = ">=3.10"
+version = "0.2.0"
+
+[project.urls]
+Homepage = "https://github.com/tree-sitter-grammars/tree-sitter-ispc"
+
+[project.optional-dependencies]
+core = [ "tree-sitter~=0.24" ]
+
+[tool.cibuildwheel]
+build = "cp310-*"
+build-frontend = "build"

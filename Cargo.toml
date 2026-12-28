@@ -1,19 +1,18 @@
 [package]
-name = "tree-sitter-ispc"
+authors = [ "Fabian Wermelinger" ]
+autoexamples = false
+categories = [ "parser-implementations", "parsing", "text-editors" ]
 description = "ISPC grammar for tree-sitter (based on C grammar)"
-version = "0.2.0"
-authors = [
-  "Fabian Wermelinger <fabian@0xfab.ch>"
-]
-categories = ["parsing", "text-editors"]
-edition = "2021"
-keywords = ["incremental", "parsing", "tree-sitter", "ispc"]
+edition = "2024"
+keywords = [ "incremental", "parsing", "tree-sitter", "ispc" ]
 license = "MIT"
+name = "tree-sitter-ispc"
 readme = "README.md"
 repository = "https://github.com/tree-sitter-grammars/tree-sitter-ispc"
+version = "0.2.0"
 
 build = "bindings/rust/build.rs"
-include = ["/LICENSE", "bindings/rust/*", "grammar.js", "queries/*", "src/*", "tree-sitter.json"]
+include = [ "bindings/rust/*", "grammar.js", "queries/*", "src/*", "tree-sitter.json", "/LICENSE" ]
 
 [lib]
 path = "bindings/rust/lib.rs"
@@ -25,4 +24,4 @@ tree-sitter-language = "0.1"
 cc = "1.2"
 
 [dev-dependencies]
-tree-sitter = "0.25.4"
+tree-sitter = "0.27.3"
